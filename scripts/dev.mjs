@@ -15,8 +15,23 @@ if (!fs.existsSync(viteBin)) {
 }
 
 // Spawn Node directly instead of npm.cmd to avoid Windows spawn EINVAL (CVE-2024-27980)
+// Watch runtime code paths only so test/OneDrive metadata changes in src/tests do not restart the server
+const serverWatchArgs = [
+  '--watch-path=src/app.js',
+  '--watch-path=src/server.js',
+  '--watch-path=src/config',
+  '--watch-path=src/constants',
+  '--watch-path=src/middleware',
+  '--watch-path=src/models',
+  '--watch-path=src/routes',
+  '--watch-path=src/services',
+  '--watch-path=src/utils',
+  '--watch-path=src/validators',
+  'src/server.js',
+];
+
 const children = [
-  spawn(process.execPath, ['--watch-path=src', 'src/server.js'], {
+  spawn(process.execPath, serverWatchArgs, {
     cwd: serverDir,
     stdio: 'inherit',
   }),

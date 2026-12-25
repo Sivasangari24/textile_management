@@ -79,7 +79,7 @@ export function loadConfig(env = process.env) {
     cookieName: env.COOKIE_NAME || 'tqim_token',
     clientOrigin: (env.CLIENT_ORIGIN || 'http://localhost:5173')
       .split(',')
-      .map((origin) => origin.trim())
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
       .filter(Boolean),
     cloudinary: {
       cloudName,

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch-path=src src/server.js",
+    "dev": "node --watch-path=src/app.js --watch-path=src/server.js --watch-path=src/config --watch-path=src/constants --watch-path=src/middleware --watch-path=src/models --watch-path=src/routes --watch-path=src/services --watch-path=src/utils --watch-path=src/validators src/server.js",
     "check": "node scripts/checkSyntax.mjs",
     "check:db": "node src/scripts/checkDb.js",
     "test": "node --test --test-concurrency=1 src/tests",

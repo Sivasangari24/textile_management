@@ -15,6 +15,40 @@ import { createNotificationRouter } from './routes/notificationRoutes.js';
 import { createCloudinaryService } from './services/cloudinaryService.js';
 import { createDefectAnalysisService } from './services/defectAnalysisService.js';
 
+function normalizeOrigin(value) {
+  return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+}
+
+function matchesOriginPattern(origin, pattern) {
+  if (!pattern.includes('*')) {
+    return origin === pattern;
+  }
+  const match = pattern.match(/^(https?:)\/\/\*\.([a-z0-9.-]+)$/i);
+  if (!match) return false;
+  const [, proto, baseHost] = match;
+  try {
+    const parsed = new URL(origin);
+    return (
+      parsed.protocol === proto.toLowerCase() &&
+      parsed.hostname.toLowerCase().endsWith(`.${baseHost.toLowerCase()}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isOriginAllowed(origin, config) {
+  if (!origin) return true;
+  const normalized = normalizeOrigin(origin);
+  if (config.clientOrigin.some((pattern) => matchesOriginPattern(normalized, pattern))) {
+    return true;
+  }
+  if (!config.isProduction) {
+    return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized);
+  }
+  return false;
+}
+
 /**
  * Create and configure the Express application instance.
  */
@@ -25,12 +59,13 @@ export function createApp({
 }) {
   const app = express();
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || config.clientOrigin.includes(origin)) {
+        if (isOriginAllowed(origin, config)) {
           return callback(null, true);
         }
         return callback(new Error('Origin not allowed by CORS'));

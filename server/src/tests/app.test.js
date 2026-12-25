@@ -108,4 +108,36 @@ describe('Phase 1 & Baseline: Health Check and Startup Configuration', () => {
     assert.deepEqual(errRes.body, { message: 'Internal server error' });
     assert.equal(JSON.stringify(errRes.body).includes('Sensitive'), false);
   });
+
+  it('normalizes CLIENT_ORIGIN trailing slashes, matches safe Vercel wildcards, and rejects unpermitted origins with 403', async () => {
+    const prodConfig = loadConfig({
+      NODE_ENV: 'production',
+      PORT: '5000',
+      MONGO_URI: 'mongodb://127.0.0.1:27017/textile_management',
+      JWT_SECRET: 'prod_secret_key_for_cors_test_123456',
+      CLIENT_ORIGIN: 'https://texqms.vercel.app/, https://*.vercel.app',
+    });
+    const prodApp = createApp({ config: prodConfig });
+
+    const exactOk = await request(prodApp)
+      .get('/api/health')
+      .set('Origin', 'https://texqms.vercel.app');
+    assert.equal(exactOk.status, 200);
+    assert.equal(exactOk.headers['access-control-allow-origin'], 'https://texqms.vercel.app');
+
+    const previewOk = await request(prodApp)
+      .get('/api/health')
+      .set('Origin', 'https://texqms-git-main-team.vercel.app');
+    assert.equal(previewOk.status, 200);
+    assert.equal(
+      previewOk.headers['access-control-allow-origin'],
+      'https://texqms-git-main-team.vercel.app'
+    );
+
+    const evilBlocked = await request(prodApp)
+      .get('/api/health')
+      .set('Origin', 'https://texqms.vercel.app.evil.com');
+    assert.equal(evilBlocked.status, 403);
+    assert.deepEqual(evilBlocked.body, { message: 'CORS origin not permitted' });
+  });
 });

@@ -10,7 +10,7 @@ import { loginSchema } from '../validators/authValidators.js';
 function getCookieOptions(config) {
   return {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: config.isProduction ? 'none' : 'lax',
     secure: config.isProduction,
     path: '/',
   };

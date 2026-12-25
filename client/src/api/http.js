@@ -1,4 +1,35 @@
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const TOKEN_STORAGE_KEY = 'texqms_session_token';
+let memoryToken = '';
+
+export function setSessionToken(token) {
+  const clean = typeof token === 'string' ? token.trim() : '';
+  memoryToken = clean;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      if (clean) sessionStorage.setItem(TOKEN_STORAGE_KEY, clean);
+      else sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage unavailability in restricted browser contexts
+  }
+}
+
+export function getSessionToken() {
+  if (memoryToken) return memoryToken;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      memoryToken = sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    }
+  } catch {
+    memoryToken = '';
+  }
+  return memoryToken;
+}
+
+export function clearSessionToken() {
+  setSessionToken('');
+}
 
 export class ApiError extends Error {
   constructor(status, message, errors = null) {
@@ -17,6 +48,10 @@ export async function apiRequest(path, options = {}) {
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   const requestHeaders = { ...headers };
+  const activeToken = getSessionToken();
+  if (activeToken && !requestHeaders.Authorization) {
+    requestHeaders.Authorization = `Bearer ${activeToken}`;
+  }
   let requestBody = body;
 
   if (body !== undefined && !isFormData && typeof body !== 'string') {
@@ -35,6 +70,9 @@ export async function apiRequest(path, options = {}) {
   const data = contentType.includes('application/json') ? await response.json() : null;
 
   if (!response.ok) {
+    if (response.status === 401 && path !== '/api/auth/login') {
+      clearSessionToken();
+    }
     throw new ApiError(
       response.status,
       data?.message || `Request failed with status ${response.status}`,
@@ -66,6 +104,10 @@ export function uploadWithProgress(path, formData, onProgress) {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${BASE_URL}${path}`);
     xhr.withCredentials = true;
+    const activeToken = getSessionToken();
+    if (activeToken) {
+      xhr.setRequestHeader('Authorization', `Bearer ${activeToken}`);
+    }
 
     if (xhr.upload && typeof onProgress === 'function') {
       xhr.upload.onprogress = (event) => {
@@ -121,9 +163,15 @@ function parseFilenameFromDisposition(disposition, fallbackFilename) {
  * Throws ApiError if the server rejects authorization or PDF generation fails.
  */
 export async function downloadPdfBlob(path, fallbackFilename = 'report.pdf') {
+  const headers = {};
+  const activeToken = getSessionToken();
+  if (activeToken) {
+    headers.Authorization = `Bearer ${activeToken}`;
+  }
   const response = await fetch(`${BASE_URL}${path}`, {
     method: 'GET',
     credentials: 'include',
+    headers,
   });
 
   if (!response.ok) {

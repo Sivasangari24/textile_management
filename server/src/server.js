@@ -11,14 +11,36 @@ export async function startServer(env = process.env) {
   }
 
   const app = createApp({ config });
-  const server = app.listen(config.port, () => {
-    console.log(`Server listening on http://localhost:${config.port} (${config.nodeEnv})`);
+  const server = await new Promise((resolve, reject) => {
+    const httpServer = app.listen(config.port, () => {
+      console.log(`Server listening on http://localhost:${config.port} (${config.nodeEnv})`);
+      resolve(httpServer);
+    });
+    httpServer.once('error', async (err) => {
+      await disconnectDb().catch(() => {});
+      if (err?.code === 'EADDRINUSE') {
+        reject(
+          new Error(
+            `Port ${config.port} is already in use. Stop the existing backend process or set a different PORT in server/.env.`
+          )
+        );
+        return;
+      }
+      reject(err);
+    });
   });
 
   const shutdown = async (signal) => {
     console.log(`Received ${signal}, shutting down cleanly...`);
+    server.closeIdleConnections?.();
+    server.closeAllConnections?.();
+    const forceTimer = setTimeout(() => {
+      process.exit(0);
+    }, 1500);
+    forceTimer.unref?.();
     server.close(async () => {
-      await disconnectDb();
+      clearTimeout(forceTimer);
+      await disconnectDb().catch(() => {});
       process.exit(0);
     });
   };
